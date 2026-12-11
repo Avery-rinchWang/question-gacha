@@ -24,6 +24,8 @@
           <a class="mode-option" href="./" data-edition="1">无意义100问</a>
           <a class="mode-option" href="?edition=2" data-edition="2">无意义100问2.0</a>
           <a class="mode-option" href="?edition=activities" data-edition="activities">无聊时可以做的事</a>
+          <div class="custom-mode-links" id="custom-mode-links" hidden></div>
+          <button type="button" class="mode-option mode-create" id="create-machine"><span aria-hidden="true">＋</span> 创造自己的扭蛋机</button>
         </nav>
       </div>
       <p class="privacy"><i class="lock-icon" aria-hidden="true"></i> <span id="privacy-message">回答仅保存在当前浏览器</span></p>
@@ -37,7 +39,10 @@
             <h2 id="machine-name"><span class="theme-dot" aria-hidden="true"></span><span id="theme-name">兔子扭蛋机</span></h2>
             <p id="stock"><span id="stock-prefix">机内剩余</span> <strong>100</strong> <span id="stock-unit">颗</span></p>
           </div>
-          <button class="swap button" id="swap" type="button"><span class="swap-icon" aria-hidden="true">⟳</span>换一台</button>
+          <div class="stage-actions">
+            <button class="swap button" id="edit-machine" type="button" hidden>编辑扭蛋机</button>
+            <button class="swap button" id="swap" type="button"><span class="swap-icon" aria-hidden="true">⟳</span>换一台</button>
+          </div>
         </div>
         <div class="machine" id="machine" aria-hidden="true">
           <canvas id="scene"></canvas>
@@ -74,7 +79,7 @@
         </div>
         <ul class="capsules" id="capsules" aria-label="已抽取的扭蛋" hidden></ul>
         <div class="progress" id="answer-progress">
-          <div class="progress-label"><span>已回答</span> <strong><span id="answered-count">0</span> <span class="total">/ 100</span></strong></div>
+          <div class="progress-label"><span>已回答</span> <strong><span id="answered-count">0</span> <span class="total" id="answered-total">/ 100</span></strong></div>
           <progress id="answered-progress" value="0" max="100" aria-label="回答进度"></progress>
         </div>
       </aside>
@@ -86,7 +91,62 @@
       <div id="question-content"></div>
     </div>
   </dialog>
+  <dialog class="question-dialog machine-editor" id="machine-editor" aria-labelledby="machine-editor-title">
+    <div class="dialog-card">
+      <button type="button" class="close button" data-editor-action="close" aria-label="关闭编辑器">×</button>
+      <h2 id="machine-editor-title">创造自己的扭蛋机</h2>
+      <form id="machine-form" novalidate>
+        <label class="editor-label" for="editor-name">扭蛋机名称</label>
+        <input class="editor-input" id="editor-name" type="text" name="machine-name" placeholder="例如，周末去哪儿" required>
+        <div class="editor-options">
+          <fieldset class="editor-rule">
+            <legend class="editor-label">是否填写回答</legend>
+            <div class="editor-choices">
+              <label class="editor-option"><input type="radio" name="can-answer" value="yes" checked>可填写</label>
+              <label class="editor-option"><input type="radio" name="can-answer" value="no">无需回答</label>
+            </div>
+            <p class="editor-rule-note">每次抽取的回答单独保存。</p>
+          </fieldset>
+          <fieldset class="editor-rule">
+            <legend class="editor-label">抽取后是否放回</legend>
+            <div class="editor-choices">
+              <label class="editor-option"><input type="radio" name="put-back" value="yes">抽后放回</label>
+              <label class="editor-option"><input type="radio" name="put-back" value="no" checked>抽后不放回</label>
+            </div>
+            <p class="editor-rule-note">放回的扭蛋可以再次抽到。</p>
+          </fieldset>
+        </div>
+        <div class="editor-list-heading">
+          <h3 class="editor-label" id="editor-list-title">扭蛋内容</h3>
+          <span class="editor-count" id="editor-count">0 条</span>
+        </div>
+        <p class="editor-hint" id="editor-paste-hint">可逐条输入，也可一次粘贴多行。</p>
+        <ol class="editor-items" id="editor-items" aria-labelledby="editor-list-title"></ol>
+        <button type="button" class="button editor-add" data-editor-action="add"><span aria-hidden="true">＋</span> 添加一条</button>
+        <p class="editor-error" id="editor-error" role="alert" hidden></p>
+        <div class="editor-footer">
+          <button type="button" class="button secondary" data-editor-action="close">取消</button>
+          <button type="submit" class="button primary" id="editor-save">保存扭蛋机</button>
+        </div>
+      </form>
+      <section class="editor-confirm" id="editor-confirm" hidden>
+        <p class="return-copy">选择不保存，会丢弃这次编辑的内容。</p>
+        <div class="dialog-actions close-actions">
+          <button type="button" class="button quiet" data-editor-action="discard">不保存</button>
+          <button type="button" class="button secondary" data-editor-action="continue">继续编辑</button>
+          <button type="button" class="button primary" data-editor-action="save" id="editor-save-close">保存并退出</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <template id="editor-item">
+    <li class="editor-item">
+      <span class="editor-number" aria-hidden="true"></span>
+      <input type="text" class="editor-input" placeholder="输入一条内容" aria-describedby="editor-paste-hint">
+      <button type="button" class="button editor-remove" data-editor-action="remove">×</button>
+    </li>
+  </template>
   <template id="capsule-row">
     <li>
       <button type="button" class="capsule-row">

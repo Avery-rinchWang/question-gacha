@@ -2,6 +2,7 @@ import { questions as originalQuestions } from './questions.js';
 import { questions as newQuestions } from './questions-v2.js';
 import { activities } from './activities.js';
 import { paintMotif } from './decorations.js';
+import { customMachinesKey, isCustomId, machineUrl, readCustomMachines, setupMachineEditor } from './custom-machines.js';
 
 const themes = [
   { id: 'rabbit', label: '兔子扭蛋机' },
@@ -15,10 +16,24 @@ const editions = {
   '2': { title: '无意义100问2.0', items: newQuestions, storeKey: 'question-gacha:capsules:v2' },
   activities: { title: '无聊时可以做的事', items: activities, storeKey: 'question-gacha:activities:v1' },
 };
-const requestedEdition = new URLSearchParams(location.search).get('edition');
+const params = new URLSearchParams(location.search);
+const requestedEdition = params.get('edition');
 const editionId = Object.hasOwn(editions, requestedEdition) ? requestedEdition : '1';
-const { title, items, storeKey } = editions[editionId];
-const isActivityMode = editionId === 'activities';
+const requestedMachine = params.get('machine');
+let customMachines = [];
+let unreadableMachines = false;
+try {
+  customMachines = readCustomMachines();
+} catch {
+  unreadableMachines = true;
+}
+const customMachine = customMachines.find(machine => machine.id === requestedMachine);
+const { title, items, storeKey } = customMachine
+  ? { ...customMachine, storeKey: `question-gacha:custom-records:${customMachine.id}:v1` }
+  : editions[editionId];
+const isActivityMode = !customMachine && editionId === 'activities';
+const canAnswer = customMachine?.canAnswer ?? !isActivityMode;
+const putBack = customMachine?.putBack ?? isActivityMode;
 const historyTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const byId = id => document.getElementById(id);
@@ -26,12 +41,14 @@ const stage = byId('stage');
 const motifs = stage.querySelectorAll('.motif');
 const modeSwitch = byId('mode-switch');
 const modeMenu = byId('game-modes');
+const customLinks = byId('custom-mode-links');
 const canvas = byId('scene');
 const poster = byId('model-poster');
 const fallbackDraw = byId('fallback-draw');
 const drawButton = byId('draw');
 const drawLabel = drawButton.querySelector('span');
 const swapButton = byId('swap');
+const editMachineButton = byId('edit-machine');
 const empty = byId('empty');
 const list = byId('capsules');
 const dialog = byId('question-dialog');
@@ -51,18 +68,51 @@ const drafts = new Map();
 
 document.title = title;
 byId('edition-name').textContent = title;
-modeMenu.querySelector(`[data-edition="${editionId}"]`).setAttribute('aria-current', 'page');
-if (isActivityMode) {
-  document.body.dataset.edition = editionId;
+if (!customMachine) modeMenu.querySelector(`[data-edition="${editionId}"]`).setAttribute('aria-current', 'page');
+if (putBack) {
+  fallbackDraw.dataset.putBack = '';
   byId('stock-prefix').textContent = '机内有';
-  byId('stock-unit').textContent = '件事 · 可重复抽';
+  byId('stock-unit').textContent = isActivityMode ? '件事 · 可重复抽' : '颗 · 可重复抽';
+}
+if (!canAnswer) {
+  list.closest('.collection').dataset.drawOnly = '';
   byId('privacy-message').textContent = '记录仅保存在当前浏览器';
   byId('collection-title').textContent = '抽取记录';
   byId('empty-title').textContent = '还没有抽取记录';
-  byId('empty-copy').textContent = '每次抽到的事都会记在这里';
+  byId('empty-copy').textContent = '每次抽取都会记在这里';
   byId('answer-progress').hidden = true;
-  list.setAttribute('aria-label', '活动抽取记录');
+  list.setAttribute('aria-label', '抽取记录');
 }
+if (customMachine) {
+  editMachineButton.hidden = false;
+  byId('privacy-message').textContent = '仅保存在当前浏览器';
+  byId('answered-total').hidden = true;
+  byId('answered-progress').hidden = true;
+}
+
+const openEditor = setupMachineEditor(byId('machine-editor'), machine => {
+  const url = machineUrl(machine.id);
+  if (location.search === url) location.reload();
+  else location.assign(url);
+});
+
+function renderMachineLinks() {
+  customLinks.replaceChildren();
+  for (const machine of customMachines) {
+    const link = document.createElement('a');
+    link.href = machineUrl(machine.id);
+    link.className = 'mode-option';
+    const label = document.createElement('span');
+    label.textContent = machine.title;
+    link.title = machine.title;
+    link.append(label);
+    if (machine.id === customMachine?.id) link.setAttribute('aria-current', 'page');
+    customLinks.append(link);
+  }
+  customLinks.hidden = !customMachines.length;
+}
+
+renderMachineLinks();
 
 function toggleModeMenu(open, restoreFocus = false) {
   modeMenu.hidden = !open;
@@ -72,6 +122,11 @@ function toggleModeMenu(open, restoreFocus = false) {
 }
 
 modeSwitch.addEventListener('click', () => toggleModeMenu(modeMenu.hidden));
+byId('create-machine').addEventListener('click', () => {
+  toggleModeMenu(false, true);
+  openEditor();
+});
+editMachineButton.addEventListener('click', () => openEditor(customMachine));
 modeMenu.addEventListener('click', event => {
   if (event.target.closest('[aria-current="page"]')) {
     event.preventDefault();
@@ -98,10 +153,16 @@ function readRecords() {
   return data.filter(record => {
     if (!record || !Number.isSafeInteger(record.id) || record.id < 0 ||
         !validThemes.has(record.theme) || ids.has(record.id)) return false;
-    const valid = isActivityMode
-      ? Number.isInteger(record.item) && record.item >= 0 && record.item < items.length &&
-        Number.isSafeInteger(record.drawnAt) && record.drawnAt >= 0 && Number.isFinite(new Date(record.drawnAt).getTime())
-      : record.id < items.length && (record.answer === null || typeof record.answer === 'string');
+    const validAnswer = record.answer === null || typeof record.answer === 'string';
+    const dated = Number.isSafeInteger(record.drawnAt) && record.drawnAt >= 0 && Number.isFinite(new Date(record.drawnAt).getTime());
+    let valid;
+    if (customMachine) {
+      valid = isCustomId(record.item) && typeof record.text === 'string' && typeof record.held === 'boolean' && validAnswer && dated;
+    } else if (isActivityMode) {
+      valid = Number.isInteger(record.item) && record.item >= 0 && record.item < items.length && dated;
+    } else {
+      valid = record.id < items.length && validAnswer;
+    }
     if (!valid) return false;
     ids.add(record.id);
     return true;
@@ -139,18 +200,35 @@ function play(element, frames, options) {
 }
 
 function updateControls() {
-  const full = !isActivityMode && records.length === items.length;
+  const full = stockCount() === 0;
   drawButton.disabled = busy || full;
   drawLabel.textContent = busy === 'drawing' ? '扭蛋滚动中…' : full ? '扭蛋已抽完' : '扭一颗';
   swapButton.disabled = Boolean(busy);
+  editMachineButton.disabled = Boolean(busy);
   for (const button of byId('themes').children) button.disabled = Boolean(busy);
 }
 
+function availableIndexes(collection) {
+  const used = new Set();
+  if (!putBack) {
+    for (const record of collection) {
+      if (!customMachine || record.held) used.add(customMachine ? record.item : record.id);
+    }
+  }
+  return items.map((entry, index) => used.has(customMachine ? entry.id : index) ? -1 : index).filter(index => index >= 0);
+}
+
 function stockCount() {
-  return isActivityMode ? items.length : items.length - records.length;
+  if (putBack) return items.length;
+  return customMachine ? availableIndexes(records).length : items.length - records.length;
+}
+
+function updateSceneStock() {
+  scene?.setStock(stockCount() * 100 / items.length);
 }
 
 function itemText(record) {
+  if (customMachine) return record.text;
   return items[isActivityMode ? record.item : record.id];
 }
 
@@ -158,8 +236,8 @@ function render(newId) {
   const count = records.length;
   byId('stock').querySelector('strong').textContent = stockCount();
   byId('collected-count').textContent = count;
-  byId('collected-count').setAttribute('aria-label', `已抽取 ${count} ${isActivityMode ? '次' : '颗'}`);
-  if (!isActivityMode) {
+  byId('collected-count').setAttribute('aria-label', `已抽取 ${count} ${putBack ? '次' : '颗'}`);
+  if (canAnswer) {
     const answered = records.filter(({ answer }) => answer !== null).length;
     byId('answered-count').textContent = answered;
     byId('answered-progress').value = answered;
@@ -176,7 +254,7 @@ function render(newId) {
     button.querySelector('.capsule-token').dataset.theme = record.theme;
     button.querySelector('strong').textContent = itemText(record);
     const meta = button.querySelector('.row-meta');
-    if (isActivityMode) {
+    if (!canAnswer) {
       meta.textContent = historyTime.format(record.drawnAt);
     } else {
       const answered = record.answer !== null;
@@ -191,7 +269,7 @@ function render(newId) {
     play(rowFor(newId), [{ opacity: 0, transform: 'translateY(-12px) scale(.96)' }, { opacity: 1, transform: 'none' }],
       { duration: 350, easing: 'cubic-bezier(.18,.8,.25,1)' });
   }
-  scene?.setStock(isActivityMode ? 100 : stockCount());
+  updateSceneStock();
   updateControls();
 }
 
@@ -245,34 +323,46 @@ for (const [index, theme] of themes.entries()) {
 function drawPoster() {
   if (reduced()) return Promise.resolve();
   fallbackDraw.hidden = false;
-  return new Promise(resolve => setTimeout(() => { fallbackDraw.hidden = true; resolve(); }, isActivityMode ? 1520 : 920));
+  return new Promise(resolve => setTimeout(() => { fallbackDraw.hidden = true; resolve(); }, putBack ? 1520 : 920));
 }
 
 async function drawCapsule() {
-  if (busy || dialog.open || (!isActivityMode && records.length >= items.length)) return;
+  if (busy || dialog.open || stockCount() === 0) return;
   busy = 'drawing';
   updateControls();
   let record;
   try {
     const theme = themes[themeIndex].id;
     record = await transact(next => {
+      if (customMachine && readCustomMachines().find(machine => machine.id === customMachine.id)?.revision !== customMachine.revision) {
+        throw new Error('machine-changed');
+      }
+      const available = availableIndexes(next);
+      if (!available.length) return;
+      const chosen = available[Math.floor(Math.random() * available.length)];
+      if (customMachine) {
+        const entry = items[chosen];
+        const capsule = {
+          id: Math.max(Date.now(), (next[0]?.id ?? 0) + 1),
+          item: entry.id, text: entry.text, theme, held: !putBack, answer: null, drawnAt: Date.now(),
+        };
+        next.unshift(capsule);
+        return capsule;
+      }
       if (isActivityMode) {
-        const item = Math.floor(Math.random() * items.length);
-        const activity = { id: (next[0]?.id ?? -1) + 1, item, theme, drawnAt: Date.now() };
+        const activity = { id: (next[0]?.id ?? -1) + 1, item: chosen, theme, drawnAt: Date.now() };
         next.unshift(activity);
         return activity;
       }
-      const occupied = new Set(next.map(({ id }) => id));
-      const available = items.map((_, id) => id).filter(id => !occupied.has(id));
-      if (!available.length) return;
-      const id = available[Math.floor(Math.random() * available.length)];
-      const capsule = { id, theme, answer: null };
+      const capsule = { id: chosen, theme, answer: null };
       next.unshift(capsule);
       return capsule;
     });
-    if (record) await (scene?.draw(isActivityMode) ?? drawPoster());
-  } catch {
-    notify('当前浏览器无法写入本地存储，请允许网站保存数据后再试。');
+    if (record) await (scene?.draw(putBack) ?? drawPoster());
+  } catch (failure) {
+    notify(failure.message === 'machine-changed'
+      ? '这台扭蛋机已更新，请刷新后再抽。'
+      : '当前浏览器无法写入本地存储，请允许网站保存数据后再试。');
   } finally {
     busy = false;
     render(record?.id);
@@ -280,9 +370,15 @@ async function drawCapsule() {
   if (record) openCapsule(record.id, drawButton, 'revealed');
 }
 
-function panelMarkup(mode, previousMode) {
-  if (isActivityMode) return `
-    ${mode === 'revealed' ? '<p class="return-copy">扭蛋已放回，随时可以再抽。</p>' : ''}
+function canManuallyReturn(record) {
+  return !putBack && (!customMachine || (record.held && items.some(item => item.id === record.item)));
+}
+
+function panelMarkup(mode, previousMode, record) {
+  const returned = mode === 'revealed' && putBack;
+  if (!canAnswer) return `
+    ${returned ? '<p class="return-copy">扭蛋已放回</p>' : ''}
+    ${typeof record.answer === 'string' ? '<p class="answer-label">之前的回答</p><div class="answer-text" tabindex="0" aria-label="之前的回答"></div>' : ''}
     <div class="dialog-actions activity-actions">
       <button type="button" class="button primary" data-action="close-activity">关闭</button>
     </div>`;
@@ -303,15 +399,16 @@ function panelMarkup(mode, previousMode) {
     <p class="answer-label">我的回答</p>
     <div class="answer-text" tabindex="0" aria-label="我的回答"></div>
     <div class="dialog-actions">
-      <button type="button" class="button quiet" data-action="ask-return">清空并放回</button>
+      ${canManuallyReturn(record) ? '<button type="button" class="button quiet" data-action="ask-return">清空并放回</button>' : ''}
       <button type="button" class="button primary" data-action="edit">编辑回答</button>
     </div>`;
   return `
     <form class="answer-form">
       <label class="answer-label" for="answer-input">我的回答</label>
       <textarea class="answer-input" id="answer-input" rows="4" placeholder="写下你的答案…" required></textarea>
+      ${returned ? '<p class="returned-note">扭蛋已放回</p>' : ''}
       <div class="dialog-actions">
-        <button type="button" class="button quiet" data-action="ask-return">放回扭蛋机</button>
+        ${canManuallyReturn(record) ? '<button type="button" class="button quiet" data-action="ask-return">放回扭蛋机</button>' : ''}
         <button type="submit" class="button primary">保存回答</button>
       </div>
     </form>`;
@@ -321,11 +418,13 @@ function showQuestion(record, mode, previousMode = 'view') {
   dialogCard.dataset.theme = record.theme;
   questionContent.innerHTML = `
     <div class="question-visual" ${mode === 'revealed' ? 'data-opening' : ''} aria-hidden="true"><i class="egg"></i><i class="twinkle"></i></div>
-    <p class="question-kicker">第 ${record.id + 1} ${isActivityMode ? '次抽取' : '题'}</p>
+    <p class="question-kicker"></p>
     <h2 id="question-title" tabindex="-1"></h2>
-    <div class="question-panel" data-mode="${mode}">${panelMarkup(mode, previousMode)}</div>
+    <div class="question-panel" data-mode="${mode}">${panelMarkup(mode, previousMode, record)}</div>
     <p class="dialog-status" role="status" hidden></p>`;
   const heading = byId('question-title');
+  questionContent.querySelector('.question-kicker').textContent = customMachine
+    ? historyTime.format(record.drawnAt) : `第 ${record.id + 1} ${isActivityMode ? '次抽取' : '题'}`;
   heading.textContent = mode === 'return' ? '放回这颗扭蛋？' : itemText(record);
   if (mode === 'save-before-close') {
     const hasAnswer = Boolean(drafts.get(record.id)?.trim());
@@ -335,7 +434,8 @@ function showQuestion(record, mode, previousMode = 'view') {
       : '回答目前是空白，可以继续填写，或保留上次保存的回答。';
     questionContent.querySelector('[data-action="save-and-close"]').disabled = !hasAnswer;
   }
-  if (mode === 'view') questionContent.querySelector('.answer-text').textContent = record.answer;
+  const answerText = questionContent.querySelector('.answer-text');
+  if (answerText) answerText.textContent = record.answer;
   const input = byId('answer-input');
   if (input) {
     input.value = drafts.get(record.id) ?? record.answer ?? '';
@@ -357,7 +457,8 @@ function openCapsule(id, trigger, mode) {
   if (!record) return;
   activeId = id;
   opener = trigger;
-  showQuestion(record, mode ?? (isActivityMode ? 'activity' : record.answer === null ? 'write' : 'view'));
+  const defaultMode = canAnswer ? (record.answer === null ? 'write' : 'view') : 'activity';
+  showQuestion(record, mode ?? defaultMode);
   if (!dialog.open) {
     dialog.returnValue = '';
     dialog.showModal();
@@ -440,7 +541,7 @@ function handleMissing() {
   drafts.delete(activeId);
   if (dialog.open) dialog.close();
   render();
-  notify(isActivityMode ? '这条抽取记录已经清除。' : '这颗扭蛋已放回机器。');
+  notify(putBack ? '这条抽取记录已经清除。' : '这颗扭蛋已放回机器。');
 }
 
 function flyingEgg(theme, from, destination) {
@@ -597,6 +698,12 @@ dialog.addEventListener('close', () => {
   activeId = undefined;
 });
 window.addEventListener('storage', event => {
+  if (event.key === customMachinesKey || event.key === null) {
+    try {
+      customMachines = readCustomMachines();
+      renderMachineLinks();
+    } catch {}
+  }
   if (event.key !== storeKey && event.key !== null) return;
   try { records = readRecords(); } catch { return; }
   render();
@@ -608,6 +715,8 @@ try {
 } catch {
   notify('当前浏览器无法读取扭蛋收藏。');
 }
+if (unreadableMachines) notify('当前浏览器无法读取自建扭蛋机。');
+else if (requestedMachine && !customMachine) notify('当前浏览器里没有这台扭蛋机。');
 updateTheme(themeIndex);
 render();
 try {
@@ -618,7 +727,7 @@ try {
     hoverArea: stage,
   });
   await scene.setTheme(themes[themeIndex].id, false);
-  scene.setStock(isActivityMode ? 100 : stockCount());
+  updateSceneStock();
 } catch {
   scene = undefined;
   showPoster();
