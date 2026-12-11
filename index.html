@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffaf7">
+  <meta name="description" content="两套各有100道问题的题库，从四款动物扭蛋机中抽取问题，把回答存进收藏盒。">
+  <title>无意义100问</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="site-header">
+      <div class="brand">
+        <h1>
+          <button class="brand-button" id="mode-switch" type="button" title="切换题库" aria-expanded="false" aria-controls="game-modes">
+            <span class="brand-mark" aria-hidden="true"><i class="egg"></i></span>
+            <span id="edition-name">无意义100问</span>
+            <i class="mode-caret" aria-hidden="true"></i>
+          </button>
+        </h1>
+        <nav class="mode-menu" id="game-modes" aria-label="题库" hidden>
+          <a class="mode-option" href="./" data-edition="1">无意义100问</a>
+          <a class="mode-option" href="?edition=2" data-edition="2">无意义100问2.0</a>
+        </nav>
+      </div>
+      <p class="privacy"><i class="lock-icon" aria-hidden="true"></i> 回答仅保存在当前浏览器</p>
+    </header>
+    <main class="game">
+      <section class="stage" id="stage" data-theme="rabbit" aria-labelledby="machine-name">
+        <div class="stage-dots" aria-hidden="true"></div>
+        <div class="stage-glow" aria-hidden="true"></div>
+        <div class="stage-top">
+          <div class="machine-label">
+            <h2 id="machine-name"><span class="theme-dot" aria-hidden="true"></span><span id="theme-name">兔子扭蛋机</span></h2>
+            <p id="stock">机内剩余 <strong>100</strong> 颗</p>
+          </div>
+          <button class="swap button" id="swap" type="button"><span class="swap-icon" aria-hidden="true">⟳</span>换一台</button>
+        </div>
+        <div class="machine" id="machine" aria-hidden="true">
+          <canvas id="scene"></canvas>
+          <img id="model-poster" alt="" hidden>
+          <div class="fallback-draw" id="fallback-draw" hidden><i class="egg"></i></div>
+        </div>
+        <div class="theme-decor" aria-hidden="true">
+          <canvas class="motif motif-left" width="192" height="192"></canvas>
+          <canvas class="motif motif-right" width="192" height="192"></canvas>
+          <i class="twinkle stage-star star-one"></i>
+          <i class="twinkle stage-star star-two"></i>
+        </div>
+        <i class="twinkle stage-star star-three" aria-hidden="true"></i>
+        <div class="stage-controls">
+          <button class="draw button" id="draw" type="button"><i class="egg" aria-hidden="true"></i><span>扭一颗</span></button>
+          <div class="theme-picker" id="themes" role="group" aria-label="选择扭蛋机"></div>
+        </div>
+      </section>
+      <aside class="collection" aria-labelledby="collection-title">
+        <div class="collection-header">
+          <div class="collection-title">
+            <span class="collection-mark" aria-hidden="true"><i class="box-icon"></i></span>
+            <h2 id="collection-title">扭蛋收藏盒</h2>
+          </div>
+          <span class="count" id="collected-count" aria-label="已抽取 0 颗">0</span>
+        </div>
+        <div class="empty" id="empty">
+          <div class="empty-art" aria-hidden="true">
+            <i class="twinkle"></i><i class="twinkle"></i>
+            <i class="tray-back"></i><i class="egg"></i><i class="egg"></i><i class="egg"></i><i class="tray-front"></i>
+          </div>
+          <p>还没有扭蛋</p>
+          <span>抽到的扭蛋会收在这里</span>
+        </div>
+        <ul class="capsules" id="capsules" aria-label="已抽取的扭蛋" hidden></ul>
+        <div class="progress">
+          <div class="progress-label"><span>已回答</span> <strong><span id="answered-count">0</span> <span class="total">/ 100</span></strong></div>
+          <progress id="answered-progress" value="0" max="100" aria-label="回答进度"></progress>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <dialog class="question-dialog" id="question-dialog" aria-labelledby="question-title">
+    <div class="dialog-card">
+      <button type="button" class="close button" id="close-dialog" aria-label="关闭">×</button>
+      <div id="question-content"></div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <template id="capsule-row">
+    <li>
+      <button type="button" class="capsule-row">
+        <span class="capsule-token" aria-hidden="true"><i class="egg"></i></span>
+        <span class="row-text"><strong></strong><span></span></span>
+        <i class="row-chevron" aria-hidden="true"></i>
+      </button>
+    </li>
+  </template>
+</body>
+</html>
