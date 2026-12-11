@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fffaf7">
-  <meta name="description" content="两套各有100道问题的题库，从四款动物扭蛋机中抽取问题，把回答存进收藏盒。">
+  <meta name="description" content="动物扭蛋机装有两套各100道问题，以及80件无聊时可以做的事。">
   <title>无意义100问</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
@@ -14,18 +14,19 @@
     <header class="site-header">
       <div class="brand">
         <h1>
-          <button class="brand-button" id="mode-switch" type="button" title="切换题库" aria-expanded="false" aria-controls="game-modes">
+          <button class="brand-button" id="mode-switch" type="button" title="切换扭蛋机类型" aria-expanded="false" aria-controls="game-modes">
             <span class="brand-mark" aria-hidden="true"><i class="egg"></i></span>
             <span id="edition-name">无意义100问</span>
             <i class="mode-caret" aria-hidden="true"></i>
           </button>
         </h1>
-        <nav class="mode-menu" id="game-modes" aria-label="题库" hidden>
+        <nav class="mode-menu" id="game-modes" aria-label="扭蛋机类型" hidden>
           <a class="mode-option" href="./" data-edition="1">无意义100问</a>
           <a class="mode-option" href="?edition=2" data-edition="2">无意义100问2.0</a>
+          <a class="mode-option" href="?edition=activities" data-edition="activities">无聊时可以做的事</a>
         </nav>
       </div>
-      <p class="privacy"><i class="lock-icon" aria-hidden="true"></i> 回答仅保存在当前浏览器</p>
+      <p class="privacy"><i class="lock-icon" aria-hidden="true"></i> <span id="privacy-message">回答仅保存在当前浏览器</span></p>
     </header>
     <main class="game">
       <section class="stage" id="stage" data-theme="rabbit" aria-labelledby="machine-name">
@@ -34,7 +35,7 @@
         <div class="stage-top">
           <div class="machine-label">
             <h2 id="machine-name"><span class="theme-dot" aria-hidden="true"></span><span id="theme-name">兔子扭蛋机</span></h2>
-            <p id="stock">机内剩余 <strong>100</strong> 颗</p>
+            <p id="stock"><span id="stock-prefix">机内剩余</span> <strong>100</strong> <span id="stock-unit">颗</span></p>
           </div>
           <button class="swap button" id="swap" type="button"><span class="swap-icon" aria-hidden="true">⟳</span>换一台</button>
         </div>
@@ -68,11 +69,11 @@
             <i class="twinkle"></i><i class="twinkle"></i>
             <i class="tray-back"></i><i class="egg"></i><i class="egg"></i><i class="egg"></i><i class="tray-front"></i>
           </div>
-          <p>还没有扭蛋</p>
-          <span>抽到的扭蛋会收在这里</span>
+          <p id="empty-title">还没有扭蛋</p>
+          <span id="empty-copy">抽到的扭蛋会收在这里</span>
         </div>
         <ul class="capsules" id="capsules" aria-label="已抽取的扭蛋" hidden></ul>
-        <div class="progress">
+        <div class="progress" id="answer-progress">
           <div class="progress-label"><span>已回答</span> <strong><span id="answered-count">0</span> <span class="total">/ 100</span></strong></div>
           <progress id="answered-progress" value="0" max="100" aria-label="回答进度"></progress>
         </div>
@@ -90,7 +91,7 @@
     <li>
       <button type="button" class="capsule-row">
         <span class="capsule-token" aria-hidden="true"><i class="egg"></i></span>
-        <span class="row-text"><strong></strong><span></span></span>
+        <span class="row-text"><strong></strong><span class="row-meta"></span></span>
         <i class="row-chevron" aria-hidden="true"></i>
       </button>
     </li>

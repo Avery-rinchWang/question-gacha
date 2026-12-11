@@ -494,9 +494,13 @@ export function createMachineScene(canvas, { onKnob, onLost, hoverArea = canvas 
     });
   }
 
-  function draw() {
+  function draw(putBack = false) {
     const { candies, knob, machine, prize } = active;
-    return motion(1060, t => {
+    const dropDuration = 1060;
+    const duration = putBack ? dropDuration + 580 : dropDuration;
+    return motion(duration, progress => {
+      const elapsed = progress * duration;
+      const t = Math.min(1, elapsed / dropDuration);
       const turn = Math.min(1, t / .59);
       knob.rotation.z = .27 - Math.PI * 2 * (turn * turn * (3 - 2 * turn));
       machine.rotation.z = .044 * Math.sin(t * 26) * Math.sin(Math.PI * Math.min(1, t / .74));
@@ -507,9 +511,16 @@ export function createMachineScene(canvas, { onKnob, onLost, hoverArea = canvas 
         ball.rotation.z = angle + Math.cos(phase) * bounce;
       });
       const fall = clamp((t - .50) / .5, 0, 1);
-      prize.visible = t > .51 && t < 1;
+      prize.visible = t > .51 && progress < 1;
       prize.position.set(.36 * fall, .53 - .17 * fall + .19 * Math.sin(fall * Math.PI * 2) * (1 - fall), .94 + .77 * fall);
       prize.rotation.set(fall * 3.8, .23, fall * -4);
+      if (putBack && t === 1) {
+        const lift = (elapsed - dropDuration) / (duration - dropDuration);
+        const eased = lift * lift * (3 - 2 * lift);
+        const arc = Math.sin(eased * Math.PI);
+        prize.position.set(.36 * (1 - eased) + .44 * arc, .36 + 2.26 * eased, 1.71 - 1.03 * eased + .14 * arc);
+        prize.rotation.set(3.8 - eased * 4.4, .23, -4 - eased * 5);
+      }
     });
   }
 
