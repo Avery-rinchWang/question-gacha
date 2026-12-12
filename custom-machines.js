@@ -46,13 +46,23 @@ function saveCustomMachine(original, draft) {
   });
 }
 
-function deleteCustomMachine(original) {
-  const recordsKey = machineRecordsKey(original.id);
+function deleteCustomMachine(confirmed) {
+  const recordsKey = machineRecordsKey(confirmed.id);
   return withLocalLock(recordsKey, () => withLocalLock(customMachinesKey, () => {
     const machines = readCustomMachines();
-    machines.splice(currentMachineIndex(machines, original), 1);
+    const index = machines.findIndex(machine => machine.id === confirmed.id);
+    if (index === -1) return;
+    const current = machines[index];
+    if (current.revision !== confirmed.revision) return current;
+    const previousLibrary = JSON.stringify(machines);
+    machines.splice(index, 1);
     localStorage.setItem(customMachinesKey, JSON.stringify(machines));
-    localStorage.removeItem(recordsKey);
+    try {
+      localStorage.removeItem(recordsKey);
+    } catch (failure) {
+      localStorage.setItem(customMachinesKey, previousLibrary);
+      throw failure;
+    }
   }));
 }
 
@@ -72,6 +82,7 @@ export function setupMachineEditor(dialog, { onSave, onDelete }) {
   const confirm = dialog.querySelector('#editor-confirm');
   const deleteConfirm = dialog.querySelector('#editor-delete-confirm');
   const deleteName = deleteConfirm.querySelector('#editor-delete-name');
+  const deleteStatus = deleteConfirm.querySelector('#editor-delete-status');
   const saveButton = form.querySelector('#editor-save');
   const saveCloseButton = confirm.querySelector('#editor-save-close');
   const deleteButton = form.querySelector('#editor-delete');
@@ -81,6 +92,7 @@ export function setupMachineEditor(dialog, { onSave, onDelete }) {
   let startingDraft;
   let lastInput;
   let pending = false;
+  let deleteTarget;
 
   function addItem(item = { id: newId(), text: '' }, after) {
     const row = template.content.firstElementChild.cloneNode(true);
@@ -116,6 +128,7 @@ export function setupMachineEditor(dialog, { onSave, onDelete }) {
     confirm.hidden = true;
     deleteConfirm.hidden = true;
     form.hidden = false;
+    deleteTarget = undefined;
   }
 
   function resume() {
@@ -173,28 +186,52 @@ export function setupMachineEditor(dialog, { onSave, onDelete }) {
     }
   }
 
-  function requestDelete() {
-    if (!original) return;
-    lastInput = deleteButton;
+  function showDeleteStatus(message) {
+    deleteStatus.textContent = message;
+    deleteStatus.hidden = !message;
+  }
+
+  function showDeleteConfirmation(machine, message = '') {
+    deleteTarget = machine;
     heading.textContent = '删除这台扭蛋机？';
-    deleteName.textContent = original.title;
+    deleteName.textContent = machine.title;
+    showDeleteStatus(message);
     form.hidden = true;
     deleteConfirm.hidden = false;
     deleteConfirm.querySelector('[data-editor-action="continue"]').focus();
   }
 
+  function requestDelete() {
+    if (!original || form.hidden) return;
+    lastInput = deleteButton;
+    try {
+      const current = readCustomMachines().find(machine => machine.id === original.id);
+      if (!current) {
+        dialog.close();
+        onDelete();
+        return;
+      }
+      showDeleteConfirmation(current);
+    } catch {
+      showError('暂时无法读取这台扭蛋机，请重试。', deleteButton);
+    }
+  }
+
   async function confirmDelete() {
-    if (pending || !original || deleteConfirm.hidden) return;
+    if (pending || !deleteTarget || deleteConfirm.hidden) return;
     pending = true;
     confirmDeleteButton.disabled = true;
+    showDeleteStatus('');
     try {
-      await deleteCustomMachine(original);
+      const current = await deleteCustomMachine(deleteTarget);
+      if (current) {
+        showDeleteConfirmation(current, '这台扭蛋机刚被修改，请重新确认是否删除。');
+        return;
+      }
       dialog.close();
       onDelete();
-    } catch (failure) {
-      showError(failure.message === 'machine-changed'
-        ? '这台扭蛋机已在另一个标签页更改，请刷新后再试。'
-        : '删除失败，请检查浏览器的本地存储设置。', deleteButton);
+    } catch {
+      showDeleteStatus('删除失败，请稍后重试。');
     } finally {
       pending = false;
       confirmDeleteButton.disabled = false;

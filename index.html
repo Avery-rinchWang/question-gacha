@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#fffaf7">
   <meta name="description" content="主题扭蛋机装有两套各100道问题，以及80件无聊时可以做的事。">
   <title>无意义100问</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=editor-2">
+  <script type="module" src="./app.js?v=editor-2"></script>
 </head>
 <body>
   <div class="shell">
@@ -142,11 +142,14 @@
         <button type="button" class="button editor-add" data-editor-action="add"><span aria-hidden="true">＋</span> 添加一条</button>
         <p class="editor-error" id="editor-error" role="alert" hidden></p>
         <div class="editor-footer">
-          <button type="button" class="button quiet editor-delete" id="editor-delete" data-editor-action="request-delete" hidden>删除扭蛋机</button>
-          <div class="editor-footer-actions">
-            <button type="button" class="button secondary" data-editor-action="close">取消</button>
-            <button type="submit" class="button primary" id="editor-save">保存扭蛋机</button>
-          </div>
+          <button type="button" class="button editor-delete" id="editor-delete" data-editor-action="request-delete" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/>
+            </svg>
+            删除扭蛋机
+          </button>
+          <button type="button" class="button secondary" data-editor-action="close">取消</button>
+          <button type="submit" class="button primary" id="editor-save">保存扭蛋机</button>
         </div>
       </form>
       <section class="editor-confirm" id="editor-confirm" hidden>
@@ -159,6 +162,7 @@
       </section>
       <section class="editor-confirm" id="editor-delete-confirm" hidden>
         <p class="return-copy">「<strong id="editor-delete-name"></strong>」及其抽取记录和回答会从当前浏览器删除。</p>
+        <p class="editor-error" id="editor-delete-status" role="alert" hidden></p>
         <div class="dialog-actions">
           <button type="button" class="button secondary" data-editor-action="continue">取消</button>
           <button type="button" class="button primary editor-danger" id="editor-confirm-delete" data-editor-action="confirm-delete">确认删除</button>

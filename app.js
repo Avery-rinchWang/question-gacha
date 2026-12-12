@@ -2,7 +2,7 @@ import { questions as originalQuestions } from './questions.js';
 import { questions as newQuestions } from './questions-v2.js';
 import { activities } from './activities.js';
 import { paintMotif } from './decorations.js';
-import { customMachinesKey, isCustomId, machineRecordsKey, machineUrl, readCustomMachines, setupMachineEditor } from './custom-machines.js';
+import { customMachinesKey, isCustomId, machineRecordsKey, machineUrl, readCustomMachines, setupMachineEditor } from './custom-machines.js?v=editor-2';
 
 const themes = [
   { id: 'rabbit', label: '兔子扭蛋机' },
@@ -53,6 +53,7 @@ const editMachineButton = byId('edit-machine');
 const empty = byId('empty');
 const list = byId('capsules');
 const dialog = byId('question-dialog');
+const machineEditor = byId('machine-editor');
 const dialogCard = dialog.querySelector('.dialog-card');
 const questionContent = byId('question-content');
 const toast = byId('toast');
@@ -65,6 +66,7 @@ let busy = false;
 let dialogBusy = false;
 let opener;
 let toastTimer;
+let leavingMachine = false;
 const drafts = new Map();
 
 document.title = title;
@@ -91,15 +93,25 @@ if (customMachine) {
   byId('answered-progress').hidden = true;
 }
 
-const openEditor = setupMachineEditor(byId('machine-editor'), {
+function urlWithoutMachine() {
+  const url = new URL(location.href);
+  url.searchParams.delete('machine');
+  return url;
+}
+
+function leaveMachine() {
+  if (leavingMachine) return;
+  leavingMachine = true;
+  location.replace(urlWithoutMachine());
+}
+
+const openEditor = setupMachineEditor(machineEditor, {
   onSave(machine) {
     const url = machineUrl(machine.id);
     if (location.search === url) location.reload();
     else location.assign(url);
   },
-  onDelete() {
-    location.replace('./');
-  },
+  onDelete: leaveMachine,
 });
 
 function renderMachineLinks() {
@@ -119,6 +131,24 @@ function renderMachineLinks() {
 }
 
 renderMachineLinks();
+
+function refreshMachineLibrary() {
+  try {
+    customMachines = readCustomMachines();
+  } catch {
+    return;
+  }
+  renderMachineLinks();
+  leaveIfDeleted();
+}
+
+function currentMachineWasDeleted() {
+  return customMachine && !customMachines.some(machine => machine.id === customMachine.id);
+}
+
+function leaveIfDeleted() {
+  if (currentMachineWasDeleted() && !machineEditor.open && !dialog.open) leaveMachine();
+}
 
 function toggleModeMenu(open, restoreFocus = false) {
   modeMenu.hidden = !open;
@@ -702,15 +732,15 @@ dialog.addEventListener('close', () => {
     if (trigger?.isConnected) trigger.focus({ preventScroll: true });
   }
   activeId = undefined;
+  leaveIfDeleted();
+});
+machineEditor.addEventListener('close', leaveIfDeleted);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) refreshMachineLibrary();
 });
 window.addEventListener('storage', event => {
-  if (event.key === customMachinesKey || event.key === null) {
-    try {
-      customMachines = readCustomMachines();
-      renderMachineLinks();
-    } catch {}
-  }
-  if (event.key !== storeKey && event.key !== null) return;
+  if (event.key === customMachinesKey || event.key === null) refreshMachineLibrary();
+  if (currentMachineWasDeleted() || (event.key !== storeKey && event.key !== null)) return;
   try { records = readRecords(); } catch { return; }
   render();
   if (dialog.open && !records.some(record => record.id === activeId)) handleMissing();
@@ -722,7 +752,10 @@ try {
   notify('当前浏览器无法读取扭蛋收藏。');
 }
 if (unreadableMachines) notify('当前浏览器无法读取自建扭蛋机。');
-else if (requestedMachine && !customMachine) notify('当前浏览器里没有这台扭蛋机。');
+else if (requestedMachine && !customMachine) {
+  history.replaceState(history.state, '', urlWithoutMachine());
+  notify('当前浏览器里没有这台扭蛋机。');
+}
 updateTheme(themeIndex);
 render();
 try {
