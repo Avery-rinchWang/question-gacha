@@ -2,7 +2,7 @@ import { questions as originalQuestions } from './questions.js';
 import { questions as newQuestions } from './questions-v2.js';
 import { activities } from './activities.js';
 import { paintMotif } from './decorations.js';
-import { customMachinesKey, isCustomId, machineUrl, readCustomMachines, setupMachineEditor } from './custom-machines.js';
+import { customMachinesKey, isCustomId, machineRecordsKey, machineUrl, readCustomMachines, setupMachineEditor } from './custom-machines.js';
 
 const themes = [
   { id: 'rabbit', label: '兔子扭蛋机' },
@@ -30,7 +30,7 @@ try {
 }
 const customMachine = customMachines.find(machine => machine.id === requestedMachine);
 const { title, items, storeKey } = customMachine
-  ? { ...customMachine, storeKey: `question-gacha:custom-records:${customMachine.id}:v1` }
+  ? { ...customMachine, storeKey: machineRecordsKey(customMachine.id) }
   : editions[editionId];
 const isActivityMode = !customMachine && editionId === 'activities';
 const canAnswer = customMachine?.canAnswer ?? !isActivityMode;
@@ -91,10 +91,15 @@ if (customMachine) {
   byId('answered-progress').hidden = true;
 }
 
-const openEditor = setupMachineEditor(byId('machine-editor'), machine => {
-  const url = machineUrl(machine.id);
-  if (location.search === url) location.reload();
-  else location.assign(url);
+const openEditor = setupMachineEditor(byId('machine-editor'), {
+  onSave(machine) {
+    const url = machineUrl(machine.id);
+    if (location.search === url) location.reload();
+    else location.assign(url);
+  },
+  onDelete() {
+    location.replace('./');
+  },
 });
 
 function renderMachineLinks() {

@@ -1,5 +1,9 @@
 export const customMachinesKey = 'question-gacha:custom-machines:v1';
 
+export function machineRecordsKey(id) {
+  return `question-gacha:custom-records:${id}:v1`;
+}
+
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -21,25 +25,42 @@ export function readCustomMachines() {
   return machines;
 }
 
+function withLocalLock(key, change) {
+  return navigator.locks ? navigator.locks.request(key, change) : Promise.resolve().then(change);
+}
+
+function currentMachineIndex(machines, original) {
+  const index = machines.findIndex(machine => machine.id === original.id);
+  if (index < 0 || machines[index].revision !== original.revision) throw new Error('machine-changed');
+  return index;
+}
+
 function saveCustomMachine(original, draft) {
-  const write = () => {
+  return withLocalLock(customMachinesKey, () => {
     const machines = readCustomMachines();
-    const index = machines.findIndex(machine => machine.id === original?.id);
-    if (original && (index < 0 || machines[index].revision !== original.revision)) throw new Error('machine-changed');
     const machine = { id: original?.id ?? newId(), revision: (original?.revision ?? 0) + 1, ...draft };
-    if (original) machines[index] = machine;
+    if (original) machines[currentMachineIndex(machines, original)] = machine;
     else machines.push(machine);
     localStorage.setItem(customMachinesKey, JSON.stringify(machines));
     return machine;
-  };
-  return navigator.locks ? navigator.locks.request(customMachinesKey, write) : Promise.resolve().then(write);
+  });
+}
+
+function deleteCustomMachine(original) {
+  const recordsKey = machineRecordsKey(original.id);
+  return withLocalLock(recordsKey, () => withLocalLock(customMachinesKey, () => {
+    const machines = readCustomMachines();
+    machines.splice(currentMachineIndex(machines, original), 1);
+    localStorage.setItem(customMachinesKey, JSON.stringify(machines));
+    localStorage.removeItem(recordsKey);
+  }));
 }
 
 export function machineUrl(id) {
   return `?machine=${encodeURIComponent(id)}`;
 }
 
-export function setupMachineEditor(dialog, onSave) {
+export function setupMachineEditor(dialog, { onSave, onDelete }) {
   const heading = dialog.querySelector('#machine-editor-title');
   const form = dialog.querySelector('#machine-form');
   const name = form.querySelector('#editor-name');
@@ -49,13 +70,17 @@ export function setupMachineEditor(dialog, onSave) {
   const count = form.querySelector('#editor-count');
   const error = form.querySelector('#editor-error');
   const confirm = dialog.querySelector('#editor-confirm');
+  const deleteConfirm = dialog.querySelector('#editor-delete-confirm');
+  const deleteName = deleteConfirm.querySelector('#editor-delete-name');
   const saveButton = form.querySelector('#editor-save');
   const saveCloseButton = confirm.querySelector('#editor-save-close');
+  const deleteButton = form.querySelector('#editor-delete');
+  const confirmDeleteButton = deleteConfirm.querySelector('#editor-confirm-delete');
   const template = document.getElementById('editor-item');
   let original;
   let startingDraft;
   let lastInput;
-  let saving = false;
+  let pending = false;
 
   function addItem(item = { id: newId(), text: '' }, after) {
     const row = template.content.firstElementChild.cloneNode(true);
@@ -89,6 +114,7 @@ export function setupMachineEditor(dialog, onSave) {
   function showForm() {
     heading.textContent = original ? '编辑扭蛋机' : '创造自己的扭蛋机';
     confirm.hidden = true;
+    deleteConfirm.hidden = true;
     form.hidden = false;
   }
 
@@ -98,8 +124,8 @@ export function setupMachineEditor(dialog, onSave) {
   }
 
   function requestClose() {
-    if (saving) return;
-    if (!confirm.hidden) {
+    if (pending) return;
+    if (!confirm.hidden || !deleteConfirm.hidden) {
       resume();
       return;
     }
@@ -121,7 +147,7 @@ export function setupMachineEditor(dialog, onSave) {
   }
 
   async function save() {
-    if (saving) return;
+    if (pending) return;
     const draft = readDraft();
     if (!draft.title) {
       showError('请输入扭蛋机名称。', name);
@@ -131,7 +157,7 @@ export function setupMachineEditor(dialog, onSave) {
       showError('请至少输入一条扭蛋内容。', list.querySelector('input'));
       return;
     }
-    saving = true;
+    pending = true;
     saveButton.disabled = saveCloseButton.disabled = true;
     try {
       const machine = await saveCustomMachine(original, draft);
@@ -142,8 +168,36 @@ export function setupMachineEditor(dialog, onSave) {
         ? '这台扭蛋机已在另一个标签页更新。请先复制这次修改，再刷新页面。'
         : '保存失败，请检查浏览器的本地存储空间。', saveButton);
     } finally {
-      saving = false;
+      pending = false;
       saveButton.disabled = saveCloseButton.disabled = false;
+    }
+  }
+
+  function requestDelete() {
+    if (!original) return;
+    lastInput = deleteButton;
+    heading.textContent = '删除这台扭蛋机？';
+    deleteName.textContent = original.title;
+    form.hidden = true;
+    deleteConfirm.hidden = false;
+    deleteConfirm.querySelector('[data-editor-action="continue"]').focus();
+  }
+
+  async function confirmDelete() {
+    if (pending || !original || deleteConfirm.hidden) return;
+    pending = true;
+    confirmDeleteButton.disabled = true;
+    try {
+      await deleteCustomMachine(original);
+      dialog.close();
+      onDelete();
+    } catch (failure) {
+      showError(failure.message === 'machine-changed'
+        ? '这台扭蛋机已在另一个标签页更改，请刷新后再试。'
+        : '删除失败，请检查浏览器的本地存储设置。', deleteButton);
+    } finally {
+      pending = false;
+      confirmDeleteButton.disabled = false;
     }
   }
 
@@ -187,7 +241,7 @@ export function setupMachineEditor(dialog, onSave) {
   dialog.addEventListener('click', event => {
     if (event.target === dialog) requestClose();
     const action = event.target.closest('[data-editor-action]');
-    if (!action || saving) return;
+    if (!action || pending) return;
     switch (action.dataset.editorAction) {
       case 'add':
         addItem().focus();
@@ -213,6 +267,12 @@ export function setupMachineEditor(dialog, onSave) {
       case 'save':
         save();
         break;
+      case 'request-delete':
+        requestDelete();
+        break;
+      case 'confirm-delete':
+        confirmDelete();
+        break;
     }
   });
   dialog.addEventListener('keydown', event => {
@@ -227,6 +287,7 @@ export function setupMachineEditor(dialog, onSave) {
 
   return machine => {
     original = machine;
+    deleteButton.hidden = !machine;
     name.value = machine?.title ?? '';
     answer.value = (machine?.canAnswer ?? true) ? 'yes' : 'no';
     putBack.value = machine?.putBack ? 'yes' : 'no';

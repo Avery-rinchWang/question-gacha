@@ -142,8 +142,11 @@
         <button type="button" class="button editor-add" data-editor-action="add"><span aria-hidden="true">＋</span> 添加一条</button>
         <p class="editor-error" id="editor-error" role="alert" hidden></p>
         <div class="editor-footer">
-          <button type="button" class="button secondary" data-editor-action="close">取消</button>
-          <button type="submit" class="button primary" id="editor-save">保存扭蛋机</button>
+          <button type="button" class="button quiet editor-delete" id="editor-delete" data-editor-action="request-delete" hidden>删除扭蛋机</button>
+          <div class="editor-footer-actions">
+            <button type="button" class="button secondary" data-editor-action="close">取消</button>
+            <button type="submit" class="button primary" id="editor-save">保存扭蛋机</button>
+          </div>
         </div>
       </form>
       <section class="editor-confirm" id="editor-confirm" hidden>
@@ -152,6 +155,13 @@
           <button type="button" class="button quiet" data-editor-action="discard">不保存</button>
           <button type="button" class="button secondary" data-editor-action="continue">继续编辑</button>
           <button type="button" class="button primary" data-editor-action="save" id="editor-save-close">保存并退出</button>
+        </div>
+      </section>
+      <section class="editor-confirm" id="editor-delete-confirm" hidden>
+        <p class="return-copy">「<strong id="editor-delete-name"></strong>」及其抽取记录和回答会从当前浏览器删除。</p>
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" data-editor-action="continue">取消</button>
+          <button type="button" class="button primary editor-danger" id="editor-confirm-delete" data-editor-action="confirm-delete">确认删除</button>
         </div>
       </section>
     </div>

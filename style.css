@@ -298,10 +298,13 @@ progress::-moz-progress-bar { background: #be5880; border-radius: 9px; }
 .editor-remove { width: 32px; height: 34px; color: #85536b; font-size: 1.25rem; background: #f8edf1; border-radius: 9px; }
 .editor-remove:hover, .editor-add:hover { background: #f3dce7; }
 .editor-add { min-height: 36px; padding: 5px 10px; border-radius: 11px; background: #faeaf1; color: #873d60; font-size: .875rem; }
-.editor-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; padding-top: 12px; border-top: 1px solid #efdee5; }
+.editor-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 15px; padding-top: 12px; border-top: 1px solid #efdee5; }
+.editor-footer-actions { display: flex; gap: 8px; }
 .editor-footer .button { min-height: 42px; padding: 8px 13px; border-radius: 12px; font-size: .875rem; }
+.editor-footer .editor-delete { margin-right: auto; color: #a22b48; padding-inline: 8px; }
+.editor-danger { background: #a12c47; }
 .editor-error { margin-top: 9px; color: #9c3058; font-size: .875rem; }
-.editor-confirm .return-copy { text-align: left; }
+.editor-confirm .return-copy { text-align: left; overflow-wrap: anywhere; }
 
 @media (max-width: 950px) {
   .shell { width: calc(100% - 48px); }
