@@ -54,6 +54,10 @@ const empty = byId('empty');
 const list = byId('capsules');
 const dialog = byId('question-dialog');
 const machineEditor = byId('machine-editor');
+const exportButton = byId('export-answers');
+const exportDialog = byId('export-dialog');
+const copyButton = byId('copy-answers');
+const exportText = byId('export-text');
 const dialogCard = dialog.querySelector('.dialog-card');
 const questionContent = byId('question-content');
 const toast = byId('toast');
@@ -71,6 +75,7 @@ const drafts = new Map();
 
 document.title = title;
 byId('edition-name').textContent = title;
+exportButton.hidden = !canAnswer;
 if (!customMachine) modeMenu.querySelector(`[data-edition="${editionId}"]`).setAttribute('aria-current', 'page');
 if (putBack) {
   fallbackDraw.dataset.putBack = '';
@@ -241,6 +246,7 @@ function updateControls() {
   drawLabel.textContent = busy === 'drawing' ? '扭蛋滚动中…' : full ? '扭蛋已抽完' : '扭一颗';
   swapButton.disabled = Boolean(busy);
   editMachineButton.disabled = Boolean(busy);
+  exportButton.disabled = !canAnswer || Boolean(busy) || !records.some(hasAnswer);
   for (const button of byId('themes').children) button.disabled = Boolean(busy);
 }
 
@@ -268,15 +274,89 @@ function itemText(record) {
   return items[isActivityMode ? record.item : record.id];
 }
 
+function hasAnswer(record) {
+  return Boolean(record.answer?.trim());
+}
+
+function markdownText(text) {
+  return text.replace(/[\\`*_[\]<>~|&]/g, '\\$&')
+    .replace(/^([ \t]*)([#+=-])/gm, '$1\\$2')
+    .replace(/^([ \t]*\d+)([.)])(?=\s)/gm, '$1\\$2')
+    .replace(/([^\n])\n(?=[^\n])/g, '$1  \n');
+}
+
+function formatAnswers(markdown) {
+  // 收藏盒按最新抽取在前排列，导出时只反转筛选后的副本。
+  const saved = records.filter(hasAnswer).reverse();
+  const count = customMachine ? `${saved.length} 条` : `${saved.length} / ${items.length}`;
+  const heading = markdown ? `# ${markdownText(title)}\n` : title;
+  const entries = saved.map((record, index) => {
+    const question = itemText(record);
+    return markdown
+      ? `## ${index + 1}. ${markdownText(question)}\n\n${markdownText(record.answer)}`
+      : `${index + 1}. ${question}\n${record.answer}`;
+  });
+  return [`${heading}\n已回答：${count}`, ...entries].join('\n\n');
+}
+
+function exportFilename() {
+  const today = new Date();
+  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const safeName = title.replace(/[\\/:*?"<>|\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '_');
+  return `${[...safeName].slice(0, 60).join('')}-${date}.md`;
+}
+
+exportButton.addEventListener('click', () => {
+  byId('export-name').textContent = title;
+  byId('export-filename').textContent = exportFilename();
+  byId('manual-copy').hidden = true;
+  exportDialog.showModal();
+});
+byId('close-export').addEventListener('click', () => exportDialog.close());
+exportDialog.addEventListener('click', event => {
+  if (event.target === exportDialog) exportDialog.close();
+});
+exportDialog.addEventListener('close', () => { exportText.value = ''; });
+
+copyButton.addEventListener('click', async () => {
+  const text = formatAnswers(false);
+  copyButton.disabled = true;
+  try {
+    await navigator.clipboard.writeText(text);
+    exportDialog.close();
+    notify('回答已复制到剪贴板');
+  } catch {
+    if (!exportDialog.open) return;
+    byId('manual-copy').hidden = false;
+    exportText.value = text;
+    exportText.focus();
+    exportText.select();
+  } finally {
+    copyButton.disabled = false;
+  }
+});
+
+byId('download-answers').addEventListener('click', () => {
+  const file = new Blob([formatAnswers(true), '\n'], { type: 'text/markdown;charset=utf-8' });
+  const link = document.createElement('a');
+  link.download = byId('export-filename').textContent;
+  link.href = URL.createObjectURL(file);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  exportDialog.close();
+  notify('已发起 Markdown 文件下载');
+});
+
 function render(newId) {
   const count = records.length;
   byId('stock').querySelector('strong').textContent = stockCount();
   byId('collected-count').textContent = count;
   byId('collected-count').setAttribute('aria-label', `已抽取 ${count} ${putBack ? '次' : '颗'}`);
   if (canAnswer) {
-    const answered = records.filter(({ answer }) => answer !== null).length;
+    const answered = records.filter(hasAnswer).length;
     byId('answered-count').textContent = answered;
     byId('answered-progress').value = answered;
+    byId('export-count').textContent = `${answered} 条回答`;
   }
   empty.hidden = count > 0;
   list.hidden = count === 0;
@@ -293,7 +373,7 @@ function render(newId) {
     if (!canAnswer) {
       meta.textContent = historyTime.format(record.drawnAt);
     } else {
-      const answered = record.answer !== null;
+      const answered = hasAnswer(record);
       button.dataset.answered = answered;
       meta.textContent = answered ? '已回答' : '待回答';
     }
@@ -493,7 +573,7 @@ function openCapsule(id, trigger, mode) {
   if (!record) return;
   activeId = id;
   opener = trigger;
-  const defaultMode = canAnswer ? (record.answer === null ? 'write' : 'view') : 'activity';
+  const defaultMode = canAnswer ? (hasAnswer(record) ? 'view' : 'write') : 'activity';
   showQuestion(record, mode ?? defaultMode);
   if (!dialog.open) {
     dialog.returnValue = '';
@@ -742,6 +822,10 @@ window.addEventListener('storage', event => {
   if (event.key === customMachinesKey || event.key === null) refreshMachineLibrary();
   if (currentMachineWasDeleted() || (event.key !== storeKey && event.key !== null)) return;
   try { records = readRecords(); } catch { return; }
+  if (exportDialog.open) {
+    exportDialog.close();
+    notify('回答已更新，请重新导出。');
+  }
   render();
   if (dialog.open && !records.some(record => record.id === activeId)) handleMissing();
 });

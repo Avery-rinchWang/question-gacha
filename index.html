@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#fffaf7">
   <meta name="description" content="主题扭蛋机装有两套各100道问题，以及80件无聊时可以做的事。">
   <title>无意义100问</title>
-  <link rel="stylesheet" href="./style.css?v=editor-2">
-  <script type="module" src="./app.js?v=editor-2"></script>
+  <link rel="stylesheet" href="./style.css?v=export-1">
+  <script type="module" src="./app.js?v=export-1"></script>
 </head>
 <body>
   <div class="shell">
@@ -85,6 +85,12 @@
             <h2 id="collection-title">扭蛋收藏盒</h2>
           </div>
           <span class="count" id="collected-count" aria-label="已抽取 0 颗">0</span>
+          <button type="button" class="button export-trigger" id="export-answers" aria-label="导出回答" aria-haspopup="dialog" aria-controls="export-dialog" hidden disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 15V3m-5 5 5-5 5 5M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/>
+            </svg>
+            导出
+          </button>
         </div>
         <div class="empty" id="empty">
           <div class="empty-art" aria-hidden="true">
@@ -168,6 +174,32 @@
           <button type="button" class="button primary editor-danger" id="editor-confirm-delete" data-editor-action="confirm-delete">确认删除</button>
         </div>
       </section>
+    </div>
+  </dialog>
+  <dialog class="question-dialog export-dialog" id="export-dialog" aria-labelledby="export-title" aria-describedby="export-summary">
+    <div class="dialog-card">
+      <button type="button" class="close button" id="close-export" aria-label="关闭导出窗口">×</button>
+      <h2 id="export-title">导出回答</h2>
+      <p class="export-summary" id="export-summary"><span id="export-name"></span><span id="export-count"></span></p>
+      <button class="button export-option" id="copy-answers" type="button" autofocus>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="8" y="8" width="12" height="13" rx="2.5"/>
+          <path d="M4 16V5.5A2.5 2.5 0 0 1 6.5 3H15"/>
+        </svg>
+        <span>复制回答内容<small>以纯文本复制问题和回答</small></span>
+        <i class="row-chevron" aria-hidden="true"></i>
+      </button>
+      <button class="button export-option" id="download-answers" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10l-7-7Zm0 0v7h7M11 10v7m-3-3 3 3 3-3"/>
+        </svg>
+        <span>下载 Markdown 文件<small id="export-filename"></small></span>
+        <i class="row-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="export-manual" id="manual-copy" hidden>
+        <label class="answer-label" for="export-text">自动复制失败，请手动复制下方内容。</label>
+        <textarea class="answer-input" id="export-text" readonly rows="5"></textarea>
+      </div>
     </div>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

@@ -159,8 +159,8 @@ h1, h2, p { margin: 0; }
   box-shadow: 0 12px 27px #633d4e0a; gap: 18px;
 }
 .collection[data-draw-only] { grid-template-rows: auto minmax(0, 1fr); }
-.collection-header { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
-.collection-title { min-width: 0; gap: 11px; }
+.collection-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; container-type: inline-size; }
+.collection-title { gap: 9px; }
 .collection-title h2 { font-size: 1.12rem; font-weight: 820; white-space: nowrap; }
 .collection-mark { width: 40px; height: 40px; border-radius: 13px; background: #fae9ef; color: #a63e65; }
 .box-icon { position: relative; display: inline-block; width: 18px; height: 13px; border: 1.7px solid currentColor; border-radius: 2px 2px 4px 4px; margin-top: 5px; }
@@ -168,6 +168,12 @@ h1, h2, p { margin: 0; }
 .box-icon::before { width: 22px; top: -5px; left: -3.7px; height: 5px; border: 1.6px solid currentColor; border-radius: 3px; background: #fae9ef; }
 .box-icon::after { top: 3px; left: 4px; width: 7px; height: 1.5px; border-radius: 3px; background: currentColor; }
 .count { min-width: 31px; padding: 4px 9px; border-radius: 20px; background: #f7eaf0; color: #8e3d61; font-size: .875rem; font-weight: 780; text-align: center; font-variant-numeric: tabular-nums; }
+.export-trigger {
+  margin-left: auto; min-height: 36px; padding: 6px 11px; gap: 5px; border-radius: 12px;
+  background: #fbedf2; color: #91395e; font-size: .875rem; white-space: nowrap;
+}
+.export-trigger:hover:enabled { background: #f7dae7; }
+.export-trigger:disabled { color: #947f88; background: #f5f0f1; }
 .empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 190px;
   text-align: center; padding: 18px 10px 24px; border: 1.5px dashed #e6c9d5;
@@ -253,6 +259,25 @@ progress::-moz-progress-bar { background: #be5880; border-radius: 9px; }
 .answer-input::placeholder { color: #876e7c; }
 .answer-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #d077a139; }
 .answer-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 35dvh; overflow: auto; }
+.export-dialog { width: 410px; max-width: calc(100% - 28px); }
+.export-dialog .dialog-card { min-height: 0; }
+.export-dialog h2 { margin: 0 38px 5px 0; text-align: left; }
+.export-summary { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--muted); font-size: .875rem; }
+.export-summary span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.export-summary span:last-child { flex: none; }
+.export-summary span:last-child::before { content: "·"; margin-right: 8px; }
+.export-option {
+  width: 100%; justify-content: flex-start; text-align: left; gap: 12px; padding: 13px;
+  background: #fff; border-color: #efdce4; border-radius: 16px; font-size: .9375rem;
+}
+.export-option + .export-option { margin-top: 10px; }
+.export-option:hover { border-color: #e0b0c4; background: #fff6f9; }
+.export-option svg { flex: none; box-sizing: content-box; padding: 10px; color: #a63464; background: #fbe6ef; border-radius: 13px; }
+.export-option + .export-option svg { color: #387466; background: #e1f4ec; }
+.export-option span { flex: 1; min-width: 0; }
+.export-option small { display: block; margin-top: 3px; font-size: .8125rem; font-weight: 450; color: var(--muted); overflow-wrap: anywhere; text-wrap: balance; }
+.export-option .row-chevron { flex: none; }
+.export-manual { margin-top: 16px; animation: panel-in .22s ease-out both; }
 .dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 18px; }
 .close-actions { justify-content: flex-end; }
 .close-actions .quiet { margin-right: auto; }
@@ -361,6 +386,15 @@ progress::-moz-progress-bar { background: #be5880; border-radius: 9px; }
   .editor-footer { gap: 8px; }
   .editor-footer .button { padding-inline: 7px !important; font-size: .8125rem; }
   .editor-delete svg { display: none; }
+  .export-option { padding: 11px 9px; gap: 8px; font-size: .875rem; }
+  .export-option svg { padding: 7px; }
+}
+@container (max-width: 274px) {
+  .collection-title { gap: 7px; }
+  .collection-title h2 { font-size: 1rem; }
+  .collection-mark { width: 32px; height: 32px; }
+  .count { padding-inline: 6px; min-width: 27px; }
+  .export-trigger { padding-inline: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
