@@ -9,6 +9,7 @@ const themes = [
   { id: 'mouse', label: '老鼠扭蛋机' },
   { id: 'cat', label: '猫咪扭蛋机' },
   { id: 'dog', label: '小狗扭蛋机' },
+  { id: 'christmas', label: '圣诞树扭蛋机' },
 ];
 const validThemes = new Set(themes.map(({ id }) => id));
 const editions = {

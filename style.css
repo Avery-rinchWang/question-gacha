@@ -56,6 +56,7 @@ h1, h2, p { margin: 0; }
 [data-theme="mouse"] { --stage-light: #f6f4ff; --stage-mid: #e4ddf6; --stage-floor: #ded6ef; --accent: #65498f; --accent-end: #7a59a4; --accent-shadow: #5a4284; --dot: #927bc6; --halo: #fcf8ff; --token: #bdaae9; }
 [data-theme="cat"] { --stage-light: #fff3e9; --stage-mid: #f9dec1; --stage-floor: #f5d9b8; --accent: #934b36; --accent-end: #a9543b; --accent-shadow: #84402e; --dot: #d98660; --halo: #fff9ed; --token: #efac80; }
 [data-theme="dog"] { --stage-light: #eff8ff; --stage-mid: #d7eaf4; --stage-floor: #cfe4f0; --accent: #346180; --accent-end: #417197; --accent-shadow: #2a526f; --dot: #6fa8cb; --halo: #f5fcff; --token: #95c6e5; }
+[data-theme="christmas"] { --stage-light: #e57872; --stage-mid: #b13b4a; --stage-floor: #8e273e; --accent: #963b48; --accent-end: #b74855; --accent-shadow: #80313f; --dot: #bf4e5a; --halo: #ee8b79; --token: #df8b91; }
 
 .stage {
   isolation: isolate; position: relative; overflow: hidden; min-width: 0;
@@ -75,12 +76,25 @@ h1, h2, p { margin: 0; }
   border: 1px solid #ffffffa6; box-shadow: 0 0 0 13px #ffffff21;
   mask-image: linear-gradient(black 0 56%, transparent 99%);
 }
+.stage-snow { display: none; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.stage[data-theme="christmas"] .stage-dots { opacity: .35; }
+.stage[data-theme="christmas"] .stage-snow { display: block; }
+.stage-snow span {
+  position: absolute; top: var(--y); left: var(--x); font: 400 min(var(--size), 6vw)/1 "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+  color: #fffef7; text-shadow: 0 1px 2px #668c7259; opacity: .9; animation: snow-drift 9s ease-in-out var(--lag) infinite alternate;
+}
+@keyframes snow-drift {
+  from { transform: translate(-2px, -5px) rotate(-11deg); }
+  to { transform: translate(7px, 18px) rotate(12deg); }
+}
 .stage-top { position: absolute; inset: 26px 27px auto; z-index: 2; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .stage-actions { display: flex; gap: 7px; flex: none; }
 .machine-label { padding: 5px 0 0 3px; }
 .machine-label h2 { display: flex; align-items: center; gap: 9px; font-size: 1.125rem; font-weight: 820; white-space: nowrap; }
 .theme-dot { width: 10px; height: 10px; background: var(--dot); box-shadow: 0 0 0 3px #fff9; border-radius: 50%; flex: none; }
 .machine-label p { padding-left: 19px; margin-top: 6px; color: #614b56; font-size: .875rem; }
+.stage[data-theme="christmas"] .machine-label,
+.stage[data-theme="christmas"] .machine-label p { color: #fffaf1; }
 .machine-label strong { font-weight: 800; font-variant-numeric: tabular-nums; }
 .button {
   justify-content: center; gap: 8px; border: 1px solid transparent; font-weight: 730;
@@ -337,4 +351,5 @@ progress::-moz-progress-bar { background: #be5880; border-radius: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .stage-snow span { animation: none; }
 }

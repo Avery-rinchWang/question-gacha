@@ -6,11 +6,16 @@ const palettes = {
   mouse: { body: '#dbcfec', trim: '#b39bd6', lid: '#edddf5', animal: '#d3c8e1', ear: '#f1a9bc', knob: '#f5cc80', stand: '#b9a6e3', glass: '#afa7e3', ink: '#8d7aab' },
   cat: { body: '#f5c79c', trim: '#eba76e', lid: '#ffe0bb', animal: '#f7c996', ear: '#f2a8a4', knob: '#9dcbb8', stand: '#efba91', glass: '#dfb68f', ink: '#ac765b' },
   dog: { body: '#b3d7ec', trim: '#83b9db', lid: '#d7e9f7', animal: '#fff0d6', ear: '#dca77d', knob: '#efb491', stand: '#a5ccdd', glass: '#83b7d5', ink: '#698fa7' },
+  christmas: { body: '#4d805f', trim: '#bd5760', lid: '#fff1da', knob: '#e9bd70', stand: '#6c9b83', glass: '#c2dbd2', ink: '#536d57' },
 };
 
 const candy = [
   ['#fff0f5', '#ed8db4'], ['#fff1c8', '#eeb765'], ['#efe7ff', '#ad98dc'],
   ['#d8f4ea', '#82c9b6'], ['#deeffe', '#87b9e0'], ['#ffe7d6', '#eeb18f'],
+];
+const christmasCandy = [
+  ['#ffedda', '#c85a62'], ['#f9e9bf', '#6ca78e'], ['#ffeccf', '#e5b665'],
+  ['#fff0e6', '#d88b86'], ['#e2f1de', '#518973'], ['#f8ecd5', '#ca6d72'],
 ];
 
 const fill = [
@@ -126,10 +131,11 @@ function outline(object, color, width = .011) {
 
 function capsule(parent, kind, index, radius) {
   const object = group(parent);
-  const [top, bottom] = candy[index % candy.length];
+  const colors = kind === 'christmas' ? christmasCandy : candy;
+  const [top, bottom] = colors[index % colors.length];
   mesh(object, upper, matte(top), 0, 0, 0);
   mesh(object, lower, matte(bottom), 0, 0, 0);
-  mesh(object, join, matte('#c3a5ab'), 0, 0, 0);
+  mesh(object, join, matte(kind === 'christmas' ? '#d7b789' : '#c3a5ab'), 0, 0, 0);
   const motif = index % 2;
   const labelKey = `${kind}-${motif}`;
   if (!labels.has(labelKey)) {
@@ -212,6 +218,49 @@ function animalTop(parent, kind, palette) {
   }
 }
 
+function treeTop(parent) {
+  const tiers = [
+    { base: 3.12, width: 1.08, height: .64, color: '#497d5c' },
+    { base: 3.47, width: .80, height: .62, color: '#578e65' },
+    { base: 3.83, width: .54, height: .62, color: '#629b72' },
+  ];
+  for (const { base, width, height, color } of tiers) {
+    const branches = [
+      [0, base + .056], [.78 * width, base + .021], [.94 * width, base],
+      [width, base + .045], [.97 * width, base + .104], [.85 * width, base + height * .30],
+      [.61 * width, base + height * .55], [.32 * width, base + height * .80],
+      [.09 * width, base + height * .96], [0, base + height],
+    ];
+    outline(lathe(parent, color, branches, .87), '#4f7656');
+    const snow = [
+      [.95 * width, base + .003], [width, base + .021], [1.016 * width, base + .046],
+      [1.015 * width, base + .066], [.998 * width, base + .085], [.968 * width, base + .103],
+    ];
+    outline(lathe(parent, '#fff4df', snow, .87), '#9d9d7f', .007);
+  }
+
+  const decorations = [
+    [-.65, 3.266, .648, '#cf6874'], [.48, 3.245, .798, '#edbb65'],
+    [-.37, 3.616, .510, '#efc574'], [.35, 3.595, .563, '#cb5867'],
+    [-.175, 3.98, .381, '#cd6470'], [.205, 3.934, .405, '#efc574'],
+  ];
+  for (const [x, y, z, color] of decorations) {
+    outline(oval(parent, color, x, y, z, .060, .060, .047), '#8c705d', .006);
+  }
+
+  const star = new THREE.Shape();
+  for (let point = 0; point < 10; point++) {
+    const angle = Math.PI / 2 + point * Math.PI / 5;
+    const radius = point % 2 ? .077 : .176;
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle);
+    if (point === 0) star.moveTo(x, y);
+    else star.lineTo(x, y);
+  }
+  star.closePath();
+  outline(extrude(parent, star, '#f4c970', 0, 4.521, .055, .075, .018), '#b38a53');
+}
+
 function emblem(parent, kind, palette) {
   const decal = group(parent, -.68, .79, .798);
   decal.rotation.y = -.48;
@@ -237,6 +286,22 @@ function emblem(parent, kind, palette) {
     for (const [x, y] of [[-.080, .035], [-.028, .074], [.033, .076], [.086, .039]]) {
       oval(decal, '#fff0d8', x, y, .026, .026, .032, .018);
     }
+  } else if (kind === 'christmas') {
+    const tree = new THREE.Shape();
+    tree.moveTo(0, .111);
+    tree.lineTo(.058, .039);
+    tree.lineTo(.036, .039);
+    tree.lineTo(.105, -.048);
+    tree.lineTo(.030, -.048);
+    tree.lineTo(.030, -.086);
+    tree.lineTo(-.030, -.086);
+    tree.lineTo(-.030, -.048);
+    tree.lineTo(-.105, -.048);
+    tree.lineTo(-.036, .039);
+    tree.lineTo(-.058, .039);
+    tree.closePath();
+    extrude(decal, tree, '#fff0d1', 0, 0, 0, .024, .008);
+    oval(decal, palette.knob, 0, .127, .020, .025, .025, .014);
   } else {
     extrude(decal, roundFace(.15, .055, .021), '#fff0d6', 0, 0, 0, .025, .01);
     for (const x of [-.084, .084]) {
@@ -291,13 +356,20 @@ function buildMachine(parent, kind, shadowTexture) {
   lathe(stand, palette.lid, [[1.54, .193], [1.577, .195], [1.584, .212], [1.557, .228], [1.51, .231], [1.50, .211], [1.54, .193]], .82);
   const machine = group(set, 0, 0, -.06);
   outline(lathe(machine, palette.trim, [[0, .224], [1.05, .224], [1.145, .238], [1.192, .277], [1.191, .333], [1.151, .376], [0, .376]], .83), ink);
-  outline(lathe(machine, palette.body, [[0, .319], [1.11, .319], [1.159, .346], [1.179, .402], [1.174, .54], [1.154, .89], [1.118, 1.21], [1.073, 1.40], [.991, 1.532], [.873, 1.577], [0, 1.577]], .83), ink);
+  const bodyProfile = kind === 'christmas'
+    ? [[0, .319], [1.15, .319], [1.206, .352], [1.215, .417], [1.191, .54], [1.149, .82], [1.092, 1.12], [1.049, 1.36], [.987, 1.51], [.869, 1.577], [0, 1.577]]
+    : [[0, .319], [1.11, .319], [1.159, .346], [1.179, .402], [1.174, .54], [1.154, .89], [1.118, 1.21], [1.073, 1.40], [.991, 1.532], [.873, 1.577], [0, 1.577]];
+  outline(lathe(machine, palette.body, bodyProfile, .83), ink);
   outline(lathe(machine, palette.trim, [[0, 1.494], [.906, 1.494], [.983, 1.52], [.997, 1.567], [.976, 1.629], [.926, 1.660], [0, 1.660]], .88), ink);
   lathe(machine, palette.lid, [[.896, 1.629], [.955, 1.620], [.956, 1.642], [.930, 1.665], [.896, 1.673], [.887, 1.655], [.896, 1.629]], .88);
 
-  outline(lathe(machine, palette.trim, [[0, 3.429], [.751, 3.430], [.844, 3.447], [.895, 3.479], [.898, 3.518], [.879, 3.558], [.817, 3.581], [0, 3.581]], .88), ink);
-  outline(lathe(machine, palette.lid, [[0, 3.503], [.84, 3.503], [.888, 3.522], [.881, 3.578], [.843, 3.640], [.772, 3.699], [.662, 3.751], [.483, 3.789], [.246, 3.815], [0, 3.824]], .88), ink);
-  animalTop(machine, kind, palette);
+  if (kind === 'christmas') {
+    treeTop(machine);
+  } else {
+    outline(lathe(machine, palette.trim, [[0, 3.429], [.751, 3.430], [.844, 3.447], [.895, 3.479], [.898, 3.518], [.879, 3.558], [.817, 3.581], [0, 3.581]], .88), ink);
+    outline(lathe(machine, palette.lid, [[0, 3.503], [.84, 3.503], [.888, 3.522], [.881, 3.578], [.843, 3.640], [.772, 3.699], [.662, 3.751], [.483, 3.789], [.246, 3.815], [0, 3.824]], .88), ink);
+    animalTop(machine, kind, palette);
+  }
 
   const plate = group(machine, 0, 1.119, .869);
   outline(extrude(plate, roundFace(.77, .57, .105), palette.trim, 0, 0, 0, .050, .050), ink);
